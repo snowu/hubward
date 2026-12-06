@@ -255,7 +255,7 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
     container.replaceChildren();
     const intro = document.createElement("p");
     intro.className = "muted";
-    intro.textContent = "Buses: checked every 2 min; one alert per bus at 15 min or less. Bikes: checked every 30 sec; once a rack is below 6 bikes, an alert with the count for every bike docked or taken, until more than 6 are available. Tap an alert to limit it to a distance or to set hours.";
+    intro.textContent = "Buses: checked every 2 min; one alert per bus at 15 min or less, or when it is your walk away. Bikes: checked every 30 sec; once a rack is below 6 bikes, an alert with the count for every bike docked or taken, until more than 6 are available. Tap an alert to change when it may notify you.";
     container.append(intro);
     if (watches.length && !deviceCount) {
       const paused = document.createElement("p");
@@ -264,7 +264,7 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
     }
     if (!watches.length) {
       const empty = document.createElement("p");
-      empty.textContent = "Open a stop or bike station and tap the bell.";
+      empty.textContent = "Open a stop and pick a line under Alerts, or open a bike station and tap the bell.";
       container.append(empty);
     }
     for (const watch of watches) {
@@ -342,7 +342,9 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
     lead: document.getElementById("tracking-edit-lead"),
     error: document.getElementById("tracking-edit-error"),
     save: document.getElementById("tracking-edit-save"),
+    remove: document.getElementById("tracking-edit-remove"),
     watch: null,
+    isNew: false,
   };
   const pickedDays = () => [...editor.days.querySelectorAll("button[aria-pressed=true]")].map((b) => Number(b.dataset.day));
   /** "Mo–Fr", "Mo We Fr" or "every day": Monday first, runs of three or
@@ -394,15 +396,23 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
       return;
     }
     const radius = editor.radius.querySelector("button[aria-selected=true]")?.dataset.radius;
+    const limits = {
+      radius: radius ? Number(radius) : null,
+      schedule: days.length ? { days, from: editor.from.value, to: editor.to.value } : null,
+      ...(watch.kind === "bus" ? { leadMinutes: editor.lead.value ? Number(editor.lead.value) : null } : {}),
+    };
     editor.save.disabled = true;
     try {
-      const data = await api("/tracking", { method: "PATCH", body: JSON.stringify({
-        id: watch.id,
-        radius: radius ? Number(radius) : null,
-        schedule: days.length ? { days, from: editor.from.value, to: editor.to.value } : null,
-        ...(watch.kind === "bus" ? { leadMinutes: editor.lead.value ? Number(editor.lead.value) : null } : {}),
-      }) });
-      watches = data.watches;
+      if (editor.isNew) {
+        // A new alert is made with its settings in one request, so it never
+        // runs for a poll on defaults the rider was still changing. enable()
+        // asks for permission before any network await (Safari's rule).
+        await enable();
+        await send("POST", { ...watch, ...limits });
+      } else {
+        const data = await api("/tracking", { method: "PATCH", body: JSON.stringify({ id: watch.id, ...limits }) });
+        watches = data.watches;
+      }
       editor.dialog.close();
       refresh();
       void reportLocation(position(), { force: true });
@@ -414,22 +424,51 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
     }
   });
 
-  function openEditor(watch) {
+  editor.remove.addEventListener("click", async () => {
+    const watch = editor.watch;
+    if (!watch || editor.isNew || busy) return;
+    editor.remove.disabled = true;
+    busy = true;
+    try {
+      await send("DELETE", { id: watch.id });
+      editor.dialog.close();
+    } catch (error) {
+      editor.error.textContent = error.message;
+      editor.error.hidden = false;
+    } finally {
+      busy = false;
+      editor.remove.disabled = false;
+      refresh();
+    }
+  });
+
+  /** The settings a new alert opens with: the worker's own defaults (1 km,
+   *  any time, 15 min), shown so they can be changed before it is made. */
+  const NEW_WATCH = { radius: 1000, schedule: null, leadMinutes: null };
+
+  function openEditor(watch, { isNew = false } = {}) {
     editor.watch = watch;
-    editor.title.textContent = watch.label || (watch.kind === "bike" ? `Station ${watch.targetId}` : `Stop ${watch.targetId}`);
-    editor.target.textContent = watch.kind === "bus"
-      ? `Line ${watch.line}${watch.destination ? ` → ${watch.destination}` : ""} at stop ${watch.targetId}`
+    editor.isNew = isNew;
+    const settings = isNew ? { ...NEW_WATCH, ...watch } : watch;
+    const bus = watch.kind === "bus";
+    editor.title.textContent = bus
+      ? `${isNew ? "New alert · " : ""}Line ${watch.line}${watch.destination ? ` → ${watch.destination}` : ""}`
+      : `${isNew ? "New alert · " : ""}${watch.label || `Station ${watch.targetId}`}`;
+    editor.target.textContent = bus
+      ? `At ${watch.label && !/^Stop \d+$/.test(watch.label) ? `${watch.label} · ` : ""}stop ${watch.targetId}`
       : `Bike station ${watch.targetId}`;
     if (!watch.coordinates) editor.target.textContent += " · location unknown, so the distance limit cannot apply yet";
+    editor.save.textContent = isNew ? "Turn on alert" : "Save";
+    editor.remove.hidden = isNew;
     for (const b of editor.radius.querySelectorAll("button")) {
-      b.setAttribute("aria-selected", String(b.dataset.radius === String(watch.radius ?? "")));
+      b.setAttribute("aria-selected", String(b.dataset.radius === String(settings.radius ?? "")));
     }
-    const days = watch.schedule?.days ?? [];
+    const days = settings.schedule?.days ?? [];
     for (const b of editor.days.querySelectorAll("button")) b.setAttribute("aria-pressed", String(days.includes(Number(b.dataset.day))));
-    editor.from.value = watch.schedule?.from ?? "15:00";
-    editor.to.value = watch.schedule?.to ?? "18:00";
-    editor.leadField.hidden = watch.kind !== "bus";
-    editor.lead.value = watch.leadMinutes ?? "";
+    editor.from.value = settings.schedule?.from ?? "15:00";
+    editor.to.value = settings.schedule?.to ?? "18:00";
+    editor.leadField.hidden = !bus;
+    editor.lead.value = settings.leadMinutes ?? "";
     editor.error.hidden = true;
     showHours();
     editor.dialog.showModal();
@@ -445,5 +484,19 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
     await api("/tracking/subscription", { method: "DELETE", body: JSON.stringify({ endpoint: subscription.endpoint }) });
     await subscription.unsubscribe();
   }
-  return { load, checkIn, reportLocation, button, setButton, removeAll, count: () => watches.length, indicator, isTracked, renderList, disconnect, clear() { generation++; watches = []; refresh(); } };
+  /** Open a target's alert: its settings when it is tracked, otherwise a
+   *  new one to set up and turn on. */
+  function edit(watch) {
+    if (!signedIn()) {
+      window.alert("Sign in to get alerts for buses and bike stations.");
+      return;
+    }
+    const existing = find(watch);
+    openEditor(existing ?? watch, { isNew: !existing });
+  }
+
+  /** The tracked watch for a target, or null. */
+  const tracked = (watch) => find(watch) ?? null;
+
+  return { load, checkIn, reportLocation, button, setButton, removeAll, edit, tracked, summary: limitsText, count: () => watches.length, indicator, isTracked, renderList, disconnect, clear() { generation++; watches = []; refresh(); } };
 }

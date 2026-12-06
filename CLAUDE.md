@@ -1029,6 +1029,26 @@ is most stale), and manually per-card or all at once.
    its own full plan. A `bad_request` at a remembered size drops it to one
    and plans again.
 
+22. **Alerts are set per line from the stop sheet.** Its Alerts row has one
+   chip per line (detail's lines plus any the board shows); a tracked chip is
+   filled. Tapping opens the alert editor first — lead time, radius, days and
+   hours — and "Turn on alert" creates the watch with them in one `POST`, so
+   it never runs on defaults the rider was still changing; a tracked chip
+   opens the same editor with Save and Turn off. Arrival rows only carry the
+   indicator, not a bell. `renderSheetAlerts()` rebuilds only when its content
+   changes, because the sheet re-renders every second.
+
+23. **UI state outlives re-renders.** The list is rebuilt on every location
+   fix (10 s) and every board, so anything the rider opened must be kept
+   outside the DOM: `expandedPlaces` holds which hub cards show their
+   alternatives. Keeping it on the card is what made a hub snap shut seconds
+   after it was tapped.
+
+24. **List/Map is a switch by the thumb**, bottom left above the section
+   menu, not in the header. In map view (`body.map-view`) the map is sized to
+   the screen so that switch and the map buttons share one row between the
+   map and the menu, clear of the "Following" board.
+
 Cached payload shapes are versioned in the worker's Cache API keys (`CACHE_VERSION`).
 Bump it when a parsed shape changes, or week-old detail entries keep serving
 the old one.

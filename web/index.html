@@ -26,10 +26,6 @@
       <div id="header-context" hidden><i aria-hidden="true"></i><span></span></div>
       <button id="nearby-stops-open" type="button" aria-label="Stops near me" title="Stops near me">➤</button>
       <button id="refresh-all" type="button" aria-label="Refresh all" title="Refresh all">↻</button>
-      <nav id="view-toggle" class="segmented" aria-label="View">
-        <button id="view-list" type="button" aria-selected="true" aria-label="List view" title="List view"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
-        <button id="view-map" type="button" aria-selected="false" aria-label="Map view" title="Map view"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Z"/><path d="M9 3v16M15 5v16"/></svg></button>
-      </nav>
     </header>
 
     <p id="status" role="status"></p>
@@ -69,6 +65,13 @@
       <button id="bus-mode-places" type="button" aria-selected="true">Hubward</button>
       <button id="bus-mode-stops" type="button" aria-selected="false">Stops</button>
       <button id="menu-bikes" type="button" aria-selected="false">BiciMAD</button>
+    </nav>
+
+    <!-- Down by the thumb, beside the section menu: switching between the
+         list and the map is the most frequent tap after the sections. -->
+    <nav id="view-toggle" class="segmented" aria-label="View">
+      <button id="view-list" type="button" aria-selected="true" aria-label="List view" title="List view"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span>List</span></button>
+      <button id="view-map" type="button" aria-selected="false" aria-label="Map view" title="Map view"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Z"/><path d="M9 3v16M15 5v16"/></svg><span>Map</span></button>
     </nav>
 
     <button id="fab" type="button" aria-label="Add stop" title="Add stop">+</button>
@@ -211,6 +214,10 @@
       <form id="tracking-edit-form" method="dialog">
         <h2 id="tracking-edit-title">Alert</h2>
         <p id="tracking-edit-target" class="muted"></p>
+        <label id="tracking-edit-lead-field" class="field"><span>Minutes I need to reach the stop</span>
+          <input id="tracking-edit-lead" type="number" min="1" max="30" step="1" inputmode="numeric" placeholder="15" />
+          <small class="muted">Buzz when the bus is this far out, then count it down. Empty: 15 min.</small>
+        </label>
         <small id="tracking-edit-intro" class="muted">When this alert may notify you.</small>
         <div class="field"><span>Only when I am within</span>
           <div id="tracking-edit-radius" class="segmented tracking-choice" role="group" aria-label="Radius">
@@ -237,12 +244,9 @@
           <label class="field"><span>From</span><input id="tracking-edit-from" type="time" required /></label>
           <label class="field"><span>To</span><input id="tracking-edit-to" type="time" required /></label>
         </div>
-        <label id="tracking-edit-lead-field" class="field"><span>Minutes I need to reach the stop</span>
-          <input id="tracking-edit-lead" type="number" min="1" max="30" step="1" inputmode="numeric" placeholder="Off" />
-          <small class="muted">Buzz when the bus is this far out. Empty: 15 min.</small>
-        </label>
         <p id="tracking-edit-error" role="alert" hidden></p>
         <div class="dialog-actions">
+          <button id="tracking-edit-remove" class="danger" type="button" hidden>Turn off</button>
           <button id="tracking-edit-cancel" type="button">Cancel</button>
           <button id="tracking-edit-save" type="submit">Save</button>
         </div>
@@ -310,6 +314,11 @@
         <p id="sheet-no-map" class="muted" hidden>No location</p>
         <ul id="sheet-arrivals"></ul>
         <p id="sheet-age" class="age"></p>
+        <section id="sheet-alerts" class="sheet-alerts" aria-labelledby="sheet-alerts-title">
+          <h3 id="sheet-alerts-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Alerts</h3>
+          <div id="sheet-alert-lines" class="alert-lines" role="group" aria-label="Lines to get alerts for"></div>
+          <ul id="sheet-alert-summary" class="alert-summary"></ul>
+        </section>
         <details id="sheet-service-wrap">
           <summary>Lines and hours today</summary>
           <ul id="sheet-service"></ul>
