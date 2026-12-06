@@ -302,6 +302,31 @@
       <div id="nearby-stops-list"></div>
     </dialog>
 
+    <!-- A hub's details: opened by tapping its name on the card. -->
+    <dialog id="hub-dialog" aria-labelledby="hub-sheet-heading">
+      <form id="hub-form" method="dialog">
+        <div class="account-menu-heading">
+          <h2 id="hub-sheet-heading">Hub</h2>
+          <button type="submit" aria-label="Close" title="Close">×</button>
+        </div>
+        <p id="hub-sheet-meta" class="muted"></p>
+        <section class="hub-sheet-section" aria-labelledby="hub-sheet-options-title">
+          <h3 id="hub-sheet-options-title">Buses there</h3>
+          <ul id="hub-sheet-options" class="hub-options"></ul>
+        </section>
+        <section class="hub-sheet-section sheet-alerts" aria-labelledby="hub-sheet-alerts-title">
+          <h3 id="hub-sheet-alerts-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>Alerts for this hub</h3>
+          <ul id="hub-sheet-alerts" class="hub-alerts"></ul>
+          <button id="hub-sheet-alert-all" type="button">Alert all options</button>
+        </section>
+        <div class="dialog-actions hub-sheet-actions">
+          <button type="button" id="hub-sheet-edit">Edit hub</button>
+          <button type="button" id="hub-sheet-routes">Show on map</button>
+          <button type="button" id="hub-sheet-directions" class="icon-action" title="Transit directions" aria-label="Transit directions">➤</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="stop-dialog">
       <form id="stop-form" method="dialog">
         <div class="sheet-title-row">

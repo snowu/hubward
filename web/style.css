@@ -3270,3 +3270,68 @@ body.map-view #fab { display: none; }
    right now the List/Map switch has left it. */
 header #nearby-stops-open { margin-left: auto; }
 body.map-view #bike-age { margin-bottom: 3.5rem; }
+
+/* ---------- Hub sheet ----------
+   Opened from the hub's name: its buses, each with its own bell, and every
+   alert tied to the hub with what it is limited to. */
+button.hub-open { font-weight: inherit; }
+button.hub-open .tracking-indicator svg { fill: currentColor; }
+.hub-sheet-section { margin-top: 0.9rem; }
+.hub-sheet-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hub-sheet-section h3 svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hub-options, .hub-alerts { list-style: none; margin: 0; padding: 0; }
+.hub-options li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.hub-options li.muted, .hub-alerts li.muted { display: block; border: 0; font-size: 0.85rem; }
+.hub-options .line, .hub-alerts .line { font-size: 1.35rem; font-weight: 800; text-align: center; }
+.hub-option-copy { display: flex; flex-direction: column; min-width: 0; gap: 0.1rem; }
+.hub-option-copy .stop-open { font-size: 0.85rem; font-weight: 700; }
+.hub-option-copy small { color: var(--muted); font-size: 0.75rem; }
+.hub-options .eta { font-weight: 800; font-variant-numeric: tabular-nums; }
+#hub-dialog .hub-alerts .hub-alert {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 0;
+  margin: 0 0 0.35rem;
+  padding: 0.45rem 0.25rem;
+  text-align: left;
+  font: inherit;
+}
+.hub-alert span { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.hub-alert b { font-size: 0.85rem; }
+.hub-alert small { color: var(--muted); font-size: 0.75rem; }
+.hub-alert .hub-alert-status { color: var(--accent); }
+#hub-sheet-alert-all { width: 100%; margin-top: 0.4rem; }
+#hub-sheet-alert-all[hidden] { display: none; }
+.hub-sheet-actions { margin-top: 1rem; }
+#hub-dialog .hub-option-copy .stop-open {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+}
+#hub-dialog .hub-sheet-actions { flex-wrap: nowrap; }
+#hub-dialog .hub-sheet-actions button { padding-inline: 0.7rem; white-space: nowrap; }
+#hub-dialog .hub-sheet-actions #hub-sheet-edit { margin-right: auto; }
+#hub-sheet-meta { margin: 0.2rem 0 0; }
+#hub-sheet-meta:empty { display: none; }

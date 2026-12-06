@@ -1153,7 +1153,16 @@ function placeCard(place) {
   const heading = document.createElement("div");
   heading.className = "place-card-heading";
   const title = document.createElement("h2");
-  title.textContent = place.name;
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "stop-open hub-open";
+  open.textContent = place.name;
+  open.setAttribute("aria-label", `Open ${place.name}: ways there and alerts`);
+  open.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openHubSheet(place.id);
+  });
+  title.append(open);
   const distance = document.createElement("span");
   distance.className = "muted";
   distance.textContent = distanceLabel(placeDistance(place)) ?? "—";
@@ -1192,6 +1201,14 @@ function placeCard(place) {
     kind: "bus", targetId: String(choice.originStop.stopId), line: choice.firstLeg.label,
     label: `To ${place.name}`, coordinates: choice.originStop.coordinates,
   }));
+  const alertCount = hubAlerts(place).length;
+  if (alertCount) {
+    const bell = tracking.indicator("bus", "", null);
+    bell.hidden = false;
+    bell.title = `${alertCount} alert${alertCount === 1 ? "" : "s"} for ${place.name}`;
+    bell.setAttribute("aria-label", bell.title);
+    open.append(bell);
+  }
   heading.append(title, distance, fullRoute, tracking.setButton(hubWatches, place.name), legs);
   card.append(heading);
 
@@ -1248,6 +1265,224 @@ function placeCard(place) {
   if (place.id === GO_ID) card.classList.add("place-card-go");
   return card;
 }
+
+/* ---- Hub sheet --------------------------------------------------------- */
+
+/** The bus watch for one of a hub's boarding options, labelled as the hub
+ *  bell has always labelled them. */
+function hubOptionWatch(place, option) {
+  return {
+    kind: "bus", targetId: String(option.originStop.stopId), line: String(option.firstLeg.label).toUpperCase(),
+    label: `To ${place.name}`, coordinates: option.originStop.coordinates,
+  };
+}
+
+/** Alerts tied to a hub: those made for it (labelled "To <hub>") and any
+ *  alert on a line at a stop the planner offers for it that was not made for
+ *  another hub (from a stop sheet, say). The planner's options move with you, so the label is what keeps an
+ *  alert listed once you have walked away from its stop. */
+function hubAlerts(place) {
+  const options = journeyFor(place.id)?.options ?? [];
+  const offered = new Set(options.map((option) =>
+    `${option.originStop.stopId}|${lineIdentity(option.firstLeg.label)}`));
+  const names = new Set(journeyDestinations().map((other) => `To ${other.name}`));
+  return tracking.all().filter((watch) => {
+    if (watch.kind !== "bus") return false;
+    if (watch.label === `To ${place.name}`) return true;
+    // Made from another hub's sheet or bell: it is that hub's, even when
+    // the same bus serves this one too.
+    if (names.has(watch.label)) return false;
+    return offered.has(`${watch.targetId}|${lineIdentity(watch.line)}`);
+  });
+}
+
+const hubDialog = document.getElementById("hub-dialog");
+const hubSheetHeading = document.getElementById("hub-sheet-heading");
+const hubSheetMeta = document.getElementById("hub-sheet-meta");
+const hubSheetOptions = document.getElementById("hub-sheet-options");
+const hubSheetAlerts = document.getElementById("hub-sheet-alerts");
+const hubSheetAlertAll = document.getElementById("hub-sheet-alert-all");
+const hubSheetEdit = document.getElementById("hub-sheet-edit");
+const hubSheetRoutes = document.getElementById("hub-sheet-routes");
+const hubSheetDirections = document.getElementById("hub-sheet-directions");
+let hubSheetId = null;
+let hubSheetKey = "";
+
+function hubSheetPlace() {
+  return journeyDestinations().find((place) => place.id === hubSheetId) ?? null;
+}
+
+function openHubSheet(placeId) {
+  hubSheetId = placeId;
+  hubSheetKey = "";
+  renderHubSheet();
+  if (!hubDialog.open) hubDialog.showModal();
+}
+
+/** Rebuilt only when what it shows changes: it is re-rendered with the list,
+ *  every few seconds, and a row replaced under a finger loses the tap. The
+ *  countdowns tick in place (tickHubSheet). */
+function renderHubSheet() {
+  if (!hubSheetId) return;
+  const place = hubSheetPlace();
+  if (!place) {
+    hubDialog.close();
+    return;
+  }
+  const planned = journeyFor(place.id);
+  const options = planned?.options ?? [];
+  const alerts = hubAlerts(place);
+  const key = JSON.stringify([
+    place.id, place.name, distanceLabel(placeDistance(place)),
+    options.map((option) => [option.originStop.stopId, option.firstLeg.label, option.type,
+      option.secondLeg?.label, firstLegTimes(option).wait, firstLegTimes(option).fetchedAt]),
+    alerts.map((watch) => [watch.id, tracking.summary(watch), tracking.status(watch)]),
+  ]);
+  if (key === hubSheetKey) return;
+  hubSheetKey = key;
+
+  hubSheetHeading.textContent = place.name;
+  hubSheetMeta.textContent = [
+    distanceLabel(placeDistance(place)) ? `${distanceLabel(placeDistance(place))} away` : null,
+    place.address || null,
+  ].filter(Boolean).join(" · ") || (place.id === GO_ID ? "Destination for now" : "");
+
+  hubSheetOptions.replaceChildren(...(options.length ? options.map((option) => {
+    const li = document.createElement("li");
+    const line = document.createElement("strong");
+    line.className = "line";
+    line.textContent = option.firstLeg.label;
+    line.style.color = lineColor(option.firstLeg.label);
+    const copy = document.createElement("span");
+    copy.className = "hub-option-copy";
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "stop-open";
+    const walk = Math.round(option.originStop.walkMetres ?? option.originStop.distanceM ?? 0);
+    stop.textContent = `Stop ${option.originStop.stopId} · ${walk} m walk`;
+    stop.setAttribute("aria-label", `Open stop ${option.originStop.stopId}`);
+    stop.addEventListener("click", () => {
+      const stopId = String(option.originStop.stopId);
+      mergeNearbyDetails([{ ...option.originStop, stopId, lines: [option.firstLeg] }], { onlySaved: false });
+      openStop(stops.find((saved) => String(saved.stop_id) === stopId) ?? { stop_id: stopId, label: null, id: null });
+    });
+    const detail = document.createElement("small");
+    detail.textContent = option.type === "direct" ? "direct" : `then ${option.secondLeg.label}`;
+    copy.append(stop, detail);
+    const leg = firstLegTimes(option);
+    const eta = document.createElement("span");
+    eta.className = "eta";
+    if (leg.wait == null) eta.textContent = "—";
+    else {
+      eta.dataset.seconds = String(leg.wait);
+      eta.dataset.fetchedAt = String(leg.fetchedAt);
+      eta.textContent = fmtCountdown(leg.wait - Math.floor((Date.now() - leg.fetchedAt) / 1000));
+    }
+    const watch = hubOptionWatch(place, option);
+    const on = tracking.tracked(watch);
+    const bell = document.createElement("button");
+    bell.type = "button";
+    bell.className = "icon-btn track-button";
+    bell.setAttribute("aria-pressed", String(!!on));
+    bell.innerHTML = on
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="bell-fill" d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>';
+    bell.title = on ? `Line ${watch.line} at stop ${watch.targetId}: alert on. Change or turn it off.`
+      : `Alert me for line ${watch.line} at stop ${watch.targetId}`;
+    bell.setAttribute("aria-label", bell.title);
+    bell.addEventListener("click", () => tracking.edit(on ?? watch));
+    li.append(line, copy, eta, bell);
+    return li;
+  }) : [Object.assign(document.createElement("li"), {
+    className: "muted",
+    textContent: !myLocation ? "Waiting for your location…" : planned ? "No bus route right now." : "Planning…",
+  })]));
+
+  hubSheetAlerts.replaceChildren(...(alerts.length ? alerts.map((watch) => {
+    const li = document.createElement("li");
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "hub-alert";
+    row.setAttribute("aria-label", `Alert for line ${watch.line} at stop ${watch.targetId}: change or turn off`);
+    const line = document.createElement("strong");
+    line.className = "line";
+    line.textContent = watch.line;
+    line.style.color = lineColor(watch.line);
+    const copy = document.createElement("span");
+    const where = document.createElement("b");
+    where.textContent = `Stop ${watch.targetId}`;
+    const limits = document.createElement("small");
+    limits.textContent = tracking.summary(watch);
+    copy.append(where, limits);
+    const status = tracking.status(watch);
+    if (status) {
+      const paused = document.createElement("small");
+      paused.className = "hub-alert-status";
+      paused.textContent = status;
+      copy.append(paused);
+    }
+    row.append(line, copy);
+    row.addEventListener("click", () => tracking.edit(watch));
+    li.append(row);
+    return li;
+  }) : [Object.assign(document.createElement("li"), {
+    className: "muted",
+    textContent: "No alerts yet. Tap a bell above to be told when that bus is on its way.",
+  })]));
+
+  const set = options.map((option) => hubOptionWatch(place, option));
+  const all = set.length > 0 && set.every((watch) => tracking.tracked(watch));
+  hubSheetAlertAll.hidden = set.length < 2 && !all;
+  hubSheetAlertAll.disabled = set.length === 0;
+  hubSheetAlertAll.textContent = all ? "Turn off all options" : `Alert all ${set.length} options`;
+  hubSheetAlertAll.classList.toggle("danger", all);
+  hubSheetEdit.textContent = place.id === GO_ID ? "Save as hub" : "Edit hub";
+  hubSheetRoutes.disabled = options.length === 0;
+  hubSheetDirections.disabled = !myLocation;
+}
+
+function tickHubSheet() {
+  if (!hubDialog.open) return;
+  for (const eta of hubSheetOptions.querySelectorAll(".eta[data-seconds]")) {
+    const elapsed = Math.floor((Date.now() - Number(eta.dataset.fetchedAt)) / 1000);
+    eta.textContent = fmtCountdown(Number(eta.dataset.seconds) - elapsed);
+  }
+}
+
+hubDialog.addEventListener("close", () => { hubSheetId = null; });
+hubSheetAlertAll.addEventListener("click", async () => {
+  const place = hubSheetPlace();
+  if (!place) return;
+  hubSheetAlertAll.disabled = true;
+  try {
+    await tracking.trackSet((journeyFor(place.id)?.options ?? []).map((option) => hubOptionWatch(place, option)));
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    hubSheetAlertAll.disabled = false;
+  }
+});
+hubSheetEdit.addEventListener("click", () => {
+  const place = hubSheetPlace();
+  if (!place) return;
+  hubDialog.close();
+  placesMessage.textContent = "";
+  renderPlacesDialog();
+  placesDialog.showModal();
+  openPlaceEditor(place.id === GO_ID
+    ? { name: place.name, address: place.address, lat: place.lat, lon: place.lon }
+    : place);
+});
+hubSheetRoutes.addEventListener("click", async () => {
+  const place = hubSheetPlace();
+  const options = place ? journeyFor(place.id)?.options?.slice(0, 3) ?? [] : [];
+  hubDialog.close();
+  if (options.length) await showJourneyRoutes(options, place.name);
+});
+hubSheetDirections.addEventListener("click", () => {
+  const place = hubSheetPlace();
+  if (place) openTransitDirections(place);
+});
 
 function renderPlaces() {
   const destinations = journeyDestinations();
@@ -1424,6 +1659,7 @@ function render() {
   headerContext.hidden = !current;
   headerContext.querySelector("span").textContent = current ? `At ${current.name}` : "";
   renderGoForm();
+  if (hubDialog.open) renderHubSheet();
   if (authSession && busListMode === "places") return renderPlaces();
   return renderSavedStops();
 }
@@ -4799,6 +5035,7 @@ setInterval(() => {
   }
   tickPopups();
   renderSheetArrivals();
+  tickHubSheet();
 }, 1000);
 
 // Coming back to a backgrounded tab is exactly when the data is most stale.
