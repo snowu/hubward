@@ -583,8 +583,8 @@ body.map-is-fullscreen { overflow: hidden; }
 .place-route-expandable { cursor: pointer; }
 .place-route-expandable { position: relative; }
 .place-card.has-alternatives { position: relative; padding-bottom: 0.3rem; }
-.place-card.has-alternatives::after { content: "⌄"; position: absolute; right: 0.35rem; bottom: 0.05rem; color: var(--muted); font-size: 0.7rem; pointer-events: none; }
-.place-card.has-alternatives.routes-expanded::after { content: "⌃"; }
+.place-card.has-alternatives::after { content: attr(data-more) " ⌄"; position: absolute; right: 0.5rem; bottom: 0.1rem; color: var(--muted); font-size: 0.66rem; letter-spacing: 0.02em; pointer-events: none; }
+.place-card.has-alternatives.routes-expanded::after { content: "less ⌃"; }
 .place-route-alternative { margin-top: 0.35rem; padding-top: 0.45rem; }
 .place-route-alternative { grid-template-columns: 3rem minmax(0, 1fr) 32px auto; }
 .place-route-directions { width: 32px; min-height: 32px; padding: 0; border-color: transparent; border-radius: 8px; background: transparent; color: var(--accent); }
@@ -1873,7 +1873,7 @@ body.nav-hidden #fab { transform: translateY(calc(100% + 4.15rem + env(safe-area
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "auth context near refresh" "view view view view";
+  grid-template-areas: "auth context near refresh";
   gap: 0.45rem 0.5rem;
   padding-block: 0.55rem 0.45rem;
 }
@@ -1882,7 +1882,6 @@ body.nav-hidden #fab { transform: translateY(calc(100% + 4.15rem + env(safe-area
 .ui-signal-v2 #header-context { grid-area: context; }
 .ui-signal-v2 #nearby-stops-open { grid-area: near; }
 .ui-signal-v2 #refresh-all { grid-area: refresh; }
-.ui-signal-v2 #view-toggle { grid-area: view; justify-self: end; }
 .ui-signal-v2 header::after { display: none; }
 
 .ui-signal-v2 #header-context {
@@ -2368,8 +2367,8 @@ body.nav-hidden #fab { transform: translateY(calc(100% + 4.15rem + env(safe-area
 
 .ui-signal-system header {
   flex-shrink: 0;
-  grid-template-columns: 44px minmax(0, 1fr) 36px 36px auto;
-  grid-template-areas: "auth context near refresh view";
+  grid-template-columns: 44px minmax(0, 1fr) 36px 36px;
+  grid-template-areas: "auth context near refresh";
   gap: 4px;
   min-height: 52px;
   padding-block: 4px;
@@ -2530,8 +2529,6 @@ body.nav-hidden #fab { transform: translateY(calc(100% + 4.15rem + env(safe-area
 .ui-signal-system header #auth-button { width: 44px; font-size: 0.7rem; }
 .ui-signal-system #header-context { min-width: 0; padding: 0; font-size: 0.7rem; }
 .ui-signal-system #header-context span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-signal-system #view-toggle { padding: 0; gap: 0; }
-.ui-signal-system #view-toggle button { min-width: 42px; min-height: 42px; padding: 0 0.4rem; font-size: 0.75rem; }
 .ui-signal-system #status:empty { display: none; }
 .ui-signal-system .place-card-heading .place-directions,
 .ui-signal-system .place-card-heading .track-button { width: 28px; min-width: 28px; padding: 0; }
@@ -3161,3 +3158,115 @@ body .stop li.muted {
 
 body .stop li.muted::before { content: none; }
 
+
+/* ---------- List / Map switch ----------
+   Down by the thumb, opposite the + and the map buttons, instead of a pair
+   of small icons in the header: it is the tap made most often after the
+   section menu. Ids keep it above every interface style's .segmented. */
+#view-toggle.segmented {
+  position: fixed;
+  left: calc(1rem + env(safe-area-inset-left, 0px));
+  bottom: calc(4.15rem + env(safe-area-inset-bottom, 0px));
+  z-index: 2100;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+#view-toggle.segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 0.85rem 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+#view-toggle.segmented button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+#view-toggle.segmented svg { width: 18px; height: 18px; flex: none; }
+body.nav-hidden #view-toggle.segmented {
+  transform: translateY(calc(100% + 4.15rem + env(safe-area-inset-bottom, 0px)));
+  opacity: 0;
+  pointer-events: none;
+}
+/* The full-screen map has its own close button; the switch would only
+   send you back to a list hidden under it. */
+body.map-is-fullscreen #view-toggle.segmented { display: none; }
+.ui-hex #view-toggle.segmented,
+.ui-hex #view-toggle.segmented button { border-radius: 0; }
+
+/* ---------- Stop sheet: alerts per line ---------- */
+.sheet-alerts { margin: 0.75rem 0 0.25rem; padding-top: 0.65rem; border-top: 1px solid var(--line); }
+.sheet-alerts[hidden] { display: none; }
+.sheet-alerts h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sheet-alerts h3 svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.alert-lines { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+#sheet-alert-lines .alert-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 3.1rem;
+  min-height: 40px;
+  padding: 0.25rem 0.7rem;
+  border: 1.5px solid color-mix(in srgb, var(--line-color) 55%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--line-color);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+#sheet-alert-lines .alert-line[aria-pressed="true"] {
+  border-color: var(--line-color);
+  background: color-mix(in srgb, var(--line-color) 16%, transparent);
+}
+#sheet-alert-lines .alert-line .tracking-indicator { margin: 0; color: inherit; }
+#sheet-alert-lines .alert-line .tracking-indicator svg { fill: currentColor; }
+.ui-hex #sheet-alert-lines .alert-line { border-radius: 0; }
+.alert-summary { list-style: none; margin: 0.5rem 0 0; padding: 0; font-size: 0.78rem; }
+.alert-summary li { padding: 0.1rem 0; border: 0; }
+.alert-summary b { margin-right: 0.3rem; }
+#tracking-edit-remove { margin-right: auto; }
+#tracking-edit-form .dialog-actions { flex-wrap: nowrap; }
+#tracking-edit-form .dialog-actions button { padding-inline: 0.75rem; white-space: nowrap; }
+
+/* ---------- Map view ----------
+   The map takes the screen down to a band left for the controls row: the
+   List/Map switch on the left and the map's own buttons on the right, both
+   on one line just above the section menu, so neither sits on the map nor on
+   the "Following" board below it (which scrolls clear of them). */
+body.map-view :is(#map, #bike-map):not(.map-fullscreen) {
+  height: calc(100dvh - 13rem - env(safe-area-inset-bottom, 0px));
+  min-height: 280px;
+}
+body.map-view #map-actions { bottom: calc(4.15rem + env(safe-area-inset-bottom, 0px)); }
+body.map-view #map-actions button { width: 46px; height: 46px; min-height: 46px; }
+body.map-view #route-legend { margin-bottom: 2.5rem; }
+body.map-view #view-toggle.segmented button { min-height: 38px; }
+/* Add stop lives on the list; in map view it only hid behind the buttons. */
+body.map-view #fab { display: none; }
+/* Classic's header is a flex row: keep its two actions together on the
+   right now the List/Map switch has left it. */
+header #nearby-stops-open { margin-left: auto; }
+body.map-view #bike-age { margin-bottom: 3.5rem; }

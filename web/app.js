@@ -1141,6 +1141,12 @@ function walkRouteRow(walk, place) {
   });
 }
 
+/** Hub cards whose alternatives are showing. The list is rebuilt on every
+ *  location fix (every 10 s) and every board that lands, so the open state
+ *  has to outlive the card: kept on the card alone, an expanded hub snapped
+ *  shut seconds after it was tapped. */
+const expandedPlaces = new Set();
+
 function placeCard(place) {
   const card = document.createElement("article");
   card.className = "place-card";
@@ -1202,24 +1208,25 @@ function placeCard(place) {
   }
   else {
     route = placeRouteRow(option, card, { primary: true });
-    const alternatives = options.slice(1).map((alternative) => {
-      const row = placeRouteRow(alternative, card);
-      row.hidden = true;
-      return row;
-    });
+    const alternatives = options.slice(1).map((alternative) => placeRouteRow(alternative, card));
     if (alternatives.length) {
       card.classList.add("has-alternatives");
+      card.dataset.more = `${alternatives.length} more`;
       route.classList.add("place-route-expandable");
       route.tabIndex = 0;
       route.setAttribute("role", "button");
-      route.setAttribute("aria-expanded", "false");
-      route.setAttribute("aria-label", `Show ${alternatives.length} alternative route${alternatives.length === 1 ? "" : "s"}`);
+      const show = (expanded) => {
+        route.setAttribute("aria-expanded", String(expanded));
+        card.classList.toggle("routes-expanded", expanded);
+        route.setAttribute("aria-label", expanded ? "Hide alternative routes" : `Show ${alternatives.length} alternative route${alternatives.length === 1 ? "" : "s"}`);
+        alternatives.forEach((row) => { row.hidden = !expanded; });
+      };
+      show(expandedPlaces.has(place.id));
       const toggle = () => {
-        const expanded = route.getAttribute("aria-expanded") === "true";
-        route.setAttribute("aria-expanded", String(!expanded));
-        card.classList.toggle("routes-expanded", !expanded);
-        route.setAttribute("aria-label", expanded ? `Show ${alternatives.length} alternative route${alternatives.length === 1 ? "" : "s"}` : "Hide alternative routes");
-        alternatives.forEach((row) => { row.hidden = expanded; });
+        const expanded = !expandedPlaces.has(place.id);
+        if (expanded) expandedPlaces.add(place.id);
+        else expandedPlaces.delete(place.id);
+        show(expanded);
       };
       route.addEventListener("click", toggle);
       route.addEventListener("keydown", (event) => {
@@ -1432,7 +1439,7 @@ const tracking = createTracking({
   changed: () => {
     render();
     renderBikes();
-    if (stopDialog.open) { renderSheetArrivals(); renderSheetService(); }
+    if (stopDialog.open) renderSheetArrivals();
     if (bikeDialog.open) renderBikeSheet();
     refreshBikePopup();
     rebuildBikeMarkers();
@@ -4297,6 +4304,9 @@ const sheetRemove = document.getElementById("sheet-remove");
 const sheetStar = document.getElementById("sheet-star");
 const sheetSave = document.getElementById("sheet-save");
 const sheetService = document.getElementById("sheet-service");
+const sheetAlertsEl = document.getElementById("sheet-alerts");
+const sheetAlertLinesEl = document.getElementById("sheet-alert-lines");
+const sheetAlertSummaryEl = document.getElementById("sheet-alert-summary");
 const sheetServiceWrap = document.getElementById("sheet-service-wrap");
 const sheetDirections = document.getElementById("sheet-directions");
 
@@ -4357,6 +4367,7 @@ function openStop(stop) {
   sheetDirections.hidden = !details[stop.stop_id]?.coordinates;
   syncSheetOwnership(); // also closes the name editor and settles the pencil
   stopDialog.showModal();
+  sheetAlertsKey = "";
   renderSheetArrivals();
   renderSheetService();
   showSheetMap();
@@ -4399,7 +4410,6 @@ function renderSheetArrivals() {
     sheetArrivals.replaceChildren(li);
   } else {
     const elapsed = Math.floor((Date.now() - cached.fetchedAt) / 1000);
-    const trackingLines = new Set();
     sheetArrivals.replaceChildren(
       ...cached.arrivals.map((bus) => {
         const li = document.createElement("li");
@@ -4410,6 +4420,7 @@ function renderSheetArrivals() {
         line.className = "line";
         line.textContent = bus.line;
         line.style.color = lineColor(bus.line);
+        line.append(tracking.indicator("bus", sheetStop.stop_id, bus.line));
         const eta = document.createElement("span");
         eta.className = "eta";
         eta.textContent = fmtCountdown(bus.seconds - elapsed);
@@ -4421,17 +4432,79 @@ function renderSheetArrivals() {
           li.append(dest);
         }
         li.append(eta);
-        if (!trackingLines.has(bus.line)) {
-          trackingLines.add(bus.line);
-          li.append(tracking.button({ kind: "bus", targetId: String(sheetStop.stop_id), line: bus.line,
-            label: sheetStop.label || `Stop ${sheetStop.stop_id}`,
-            coordinates: details[sheetStop.stop_id]?.coordinates }));
-        }
         return li;
       })
     );
   }
   sheetAge.textContent = cached ? `updated ${fmtAge(cached.fetchedAt)}` : "never updated";
+  renderSheetAlerts(); // a no-op unless its lines or alerts changed
+}
+
+/** Every line at the sheet's stop, as one chip each: the lines EMT says
+ *  call here and any other the board shows, numbers before letters. */
+function sheetAlertLines() {
+  const seen = new Map();
+  const add = (label) => {
+    const id = lineIdentity(label);
+    if (id && !seen.has(id)) seen.set(id, String(label).toUpperCase());
+  };
+  for (const l of stopLines(sheetStop.stop_id)) add(l.label);
+  for (const bus of arrivals[sheetStop.stop_id]?.arrivals ?? []) add(bus.line);
+  return [...seen.values()].sort((a, b) => {
+    const [na, nb] = [/^\d+$/.test(a), /^\d+$/.test(b)];
+    if (na !== nb) return na ? -1 : 1;
+    return na ? Number(a) - Number(b) : a.localeCompare(b, undefined, { numeric: true });
+  });
+}
+
+/** The stop's alerts: one chip per line. A tracked chip is filled and opens
+ *  that alert's settings (and its Stop button); any other opens a new alert
+ *  to set up before it is turned on. One place per line, rather than a bell
+ *  on whichever arrival row happened to come first.
+ *
+ *  Rebuilt only when its content changes: the sheet's board re-renders every
+ *  second, and a chip replaced under a finger loses the tap. */
+let sheetAlertsKey = "";
+function renderSheetAlerts() {
+  if (!sheetStop || !stopDialog.open) return;
+  const stopId = String(sheetStop.stop_id);
+  const watchFor = (line) => ({
+    kind: "bus", targetId: stopId, line,
+    label: sheetStop.label || details[stopId]?.name || `Stop ${stopId}`,
+    coordinates: details[stopId]?.coordinates,
+  });
+  const lines = sheetAlertLines();
+  const watches = lines.map((line) => [line, tracking.tracked(watchFor(line))]);
+  const key = JSON.stringify([stopId, watches.map(([line, watch]) => [line, watch ? tracking.summary(watch) : null])]);
+  if (key === sheetAlertsKey) return;
+  sheetAlertsKey = key;
+
+  sheetAlertsEl.hidden = lines.length === 0;
+  sheetAlertLinesEl.replaceChildren(...watches.map(([line, watch]) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "alert-line";
+    chip.style.setProperty("--line-color", lineColor(line));
+    chip.setAttribute("aria-pressed", String(!!watch));
+    chip.textContent = line;
+    chip.title = watch ? `Line ${line}: alert on. Tap to change or stop it.` : `Get alerts for line ${line} here`;
+    chip.setAttribute("aria-label", chip.title);
+    if (watch) chip.prepend(tracking.indicator("bus", stopId, line));
+    chip.addEventListener("click", () => tracking.edit(watchFor(line)));
+    return chip;
+  }));
+  const on = watches.filter(([, watch]) => watch);
+  sheetAlertSummaryEl.replaceChildren(...(on.length ? on.map(([line, watch]) => {
+    const li = document.createElement("li");
+    const label = document.createElement("b");
+    label.textContent = line;
+    label.style.color = lineColor(line);
+    li.append(label, ` ${tracking.summary(watch)}`);
+    return li;
+  }) : [Object.assign(document.createElement("li"), {
+    className: "muted",
+    textContent: "Tap a line to be notified when its next bus is on the way.",
+  })]));
 }
 
 /** Which lines call here and between what hours — an empty board at 02:00 is
@@ -4501,9 +4574,6 @@ function renderSheetService() {
         if (window.overnight) hours.textContent += " (+1d)";
       }
       li.append(hours);
-      li.append(tracking.button({ kind: "bus", targetId: String(sheetStop.stop_id), line: l.label,
-        label: sheetStop.label || `Stop ${sheetStop.stop_id}`,
-        coordinates: details[sheetStop.stop_id]?.coordinates }));
 
       if (l.headers?.length) {
         const route = document.createElement("span");
@@ -5987,6 +6057,7 @@ function syncMapControls() {
   const mapView = viewMapBtn.getAttribute("aria-selected") === "true";
   if (!mapView) closeFullscreenMap();
   mapActions.hidden = !mapView;
+  document.body.classList.toggle("map-view", mapView);
   const on = nearestStopRoutes.length > 0;
   nearestRoutesBtn.setAttribute("aria-pressed", String(on));
   nearestRoutesBtn.title = on
