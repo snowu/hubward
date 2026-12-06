@@ -36,9 +36,18 @@ jobs:
           sed -i "s#from \"./tracking.js\"#from \"./tracking.js?v=$v\"#" web/app.js
           sed -i "s#from \"./directions.js\"#from \"./directions.js?v=$v\"#" web/app.js
           sed -i "s#from \"./emt-account.js\"#from \"./emt-account.js?v=$v\"#" web/app.js
+          sed -i "s#from \"./live.js\"#from \"./live.js?v=$v\"#" web/app.js
           grep -n "?v=" web/index.html web/app.js
+      # One artifact name per attempt. Artifacts outlive their attempt, so on
+      # "Re-run jobs" a fixed name finds the failed attempt's upload as well
+      # and deploy-pages refuses: "Multiple artifacts named github-pages were
+      # unexpectedly found for this workflow run" (run 47672285697, whose
+      # first attempt hit a transient "Deployment failed, try again later").
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

@@ -271,6 +271,9 @@ sockets when the map is hidden or the tab is backgrounded, and poll
 `/arrivals` for any stop whose socket has not delivered lately.
 
 Deploys: pushing to `main` with changes under `web/**` runs the Pages workflow.
+Its artifact is named per attempt (`github-pages-<run_attempt>`), so "Re-run
+jobs" works after a transient Pages failure; with one fixed name the re-run
+finds both attempts' uploads and `deploy-pages` refuses.
 The worker is **not** deployed by CI — `npm run deploy` by hand.
 
 ## Metrics
