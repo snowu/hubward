@@ -498,5 +498,12 @@ export function createTracking({ api, signedIn, changed, locate = () => null, po
   /** The tracked watch for a target, or null. */
   const tracked = (watch) => find(watch) ?? null;
 
-  return { load, checkIn, reportLocation, button, setButton, removeAll, edit, tracked, summary: limitsText, count: () => watches.length, indicator, isTracked, renderList, disconnect, clear() { generation++; watches = []; refresh(); } };
+  /** Track every watch of a set, or stop them all when every one already
+   *  is (the hub sheet's "Alert all" / "Turn all off"). */
+  async function trackSet(set) {
+    const unique = [...new Map(set.map((watch) => [key(watch), watch])).values()];
+    await toggleSet(unique);
+  }
+
+  return { load, checkIn, reportLocation, button, setButton, removeAll, edit, tracked, trackSet, all: () => [...watches], summary: limitsText, status: (watch) => watch.paused ? pausedText(watch.paused) : watch.error || "", count: () => watches.length, indicator, isTracked, renderList, disconnect, clear() { generation++; watches = []; refresh(); } };
 }

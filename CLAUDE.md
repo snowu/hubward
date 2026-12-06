@@ -1049,6 +1049,17 @@ is most stale), and manually per-card or all at once.
    the screen so that switch and the map buttons share one row between the
    map and the menu, clear of the "Following" board.
 
+25. **A hub's name opens its sheet** (`#hub-dialog`, `renderHubSheet()`):
+   every bus option the planner offers, each with a ticking countdown and its
+   own bell into the alert editor, then the alerts tied to the hub with their
+   limits and paused state, "Alert all N options", Edit hub / Save as hub,
+   Show on map and transit directions. `hubAlerts()` decides what is tied:
+   labelled `To <hub>` (what the hub's bells create), or on a stop + line the
+   planner offers for it — unless labelled for another hub, so one shared bus
+   does not list Work's alert under Home. The card shows a filled bell by the
+   name while any are. Rebuilt on content change only, like the stop sheet's
+   alerts.
+
 Cached payload shapes are versioned in the worker's Cache API keys (`CACHE_VERSION`).
 Bump it when a parsed shape changes, or week-old detail entries keep serving
 the old one.
