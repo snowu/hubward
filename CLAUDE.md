@@ -941,7 +941,14 @@ is most stale), and manually per-card or all at once.
    dedupe through a Set, every line anchored there resolves to that same stop,
    and its board already lists all of them. Geometry is fetched one line at a
    time; that is about responsiveness, not quota, since twenty parallel route
-   requests stall the map while they land. `toggleRoute` flips a direction,
+   requests stall the map while they land.
+
+   **One hub option can be drawn on its own.** The card's routes button
+   draws every option it lists, both legs each — four or five lines on top
+   of each other. Tapping a row's line number on a hub card, or the route
+   button beside an option in the hub sheet, runs `showOptionRoute()`: that
+   option's leg or two only, its first line selected so anything else
+   already drawn dims behind it. `toggleRoute` flips a direction,
    `ensureRoute` only ever draws, and `applyRoute` is the shared body.
 17. **Nearby stops are cached by grid cell, not fetched as a disc.** A disc
    around the map centre covers a shrinking slice of the viewport as you zoom
