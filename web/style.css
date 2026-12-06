@@ -3335,3 +3335,19 @@ button.hub-open .tracking-indicator svg { fill: currentColor; }
 #hub-dialog .hub-sheet-actions #hub-sheet-edit { margin-right: auto; }
 #hub-sheet-meta { margin: 0.2rem 0 0; }
 #hub-sheet-meta:empty { display: none; }
+
+/* A hub row's line number draws that option's route alone. It looked like a
+   label before it was a button, and keeps looking like one; the interface
+   styles' own .place-line rules still apply on top. */
+button.place-line {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+button.place-line:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hub-options li { grid-template-columns: 3rem minmax(0, 1fr) auto auto auto; }
+.hub-option-route svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

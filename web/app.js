@@ -980,10 +980,20 @@ function firstLegTimes(option) {
 function placeRouteRow(option, card, { primary = false } = {}) {
   const route = document.createElement("div");
   route.className = `place-route${primary ? "" : " place-route-alternative"}`;
-  const first = document.createElement("strong");
+  // The line number draws this option's route alone, without the other
+  // options the card's routes button would add.
+  const first = document.createElement("button");
+  first.type = "button";
   first.className = "place-line";
   first.style.color = lineColor(option.firstLeg.label);
   first.textContent = option.firstLeg.label;
+  first.title = `Show line ${option.firstLeg.label}${option.secondLeg ? ` and ${option.secondLeg.label}` : ""} on the map`;
+  first.setAttribute("aria-label", first.title);
+  first.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void showOptionRoute(option, card.dataset.name || "hub");
+  });
+  first.addEventListener("keydown", (event) => event.stopPropagation());
   const copy = document.createElement("p");
   const leg = firstLegTimes(option);
   const wait = leg.wait;
@@ -1150,6 +1160,7 @@ const expandedPlaces = new Set();
 function placeCard(place) {
   const card = document.createElement("article");
   card.className = "place-card";
+  card.dataset.name = place.name;
   const heading = document.createElement("div");
   heading.className = "place-card-heading";
   const title = document.createElement("h2");
@@ -1391,7 +1402,17 @@ function renderHubSheet() {
       : `Alert me for line ${watch.line} at stop ${watch.targetId}`;
     bell.setAttribute("aria-label", bell.title);
     bell.addEventListener("click", () => tracking.edit(on ?? watch));
-    li.append(line, copy, eta, bell);
+    const route = document.createElement("button");
+    route.type = "button";
+    route.className = "icon-btn hub-option-route";
+    route.innerHTML = LINES_ICON;
+    route.title = `Show line ${option.firstLeg.label}${option.secondLeg ? ` and ${option.secondLeg.label}` : ""} on the map`;
+    route.setAttribute("aria-label", route.title);
+    route.addEventListener("click", () => {
+      hubDialog.close();
+      void showOptionRoute(option, place.name);
+    });
+    li.append(line, copy, eta, route, bell);
     return li;
   }) : [Object.assign(document.createElement("li"), {
     className: "muted",
@@ -2989,12 +3010,24 @@ async function showJourneyRoutes(options, placeName) {
   ]).filter(({ leg }) => leg?.line);
   if (legs.length === 0) return;
   focusMapOn(options[0].originStop?.coordinates);
+  const drawn = [];
   for (const [index, { leg, stopId }] of legs.entries()) {
     statusEl.textContent = `Drawing ${placeName}: ${leg.label} (${index + 1}/${legs.length})…`;
-    await ensureRoute(leg.line, leg.label, leg.direction ?? null, stopId ?? null);
+    drawn.push(await ensureRoute(leg.line, leg.label, leg.direction ?? null, stopId ?? null));
   }
   statusEl.textContent = "";
   void refreshMapArrivals();
+  return drawn.filter(Boolean);
+}
+
+/** One bus option of a hub, on its own: its leg or two, rather than every
+ *  option the card lists. Its first line is selected, so anything else
+ *  already drawn dims behind it and its buses are the ones in front. */
+async function showOptionRoute(option, placeName) {
+  const [first] = await showJourneyRoutes([option], placeName) ?? [];
+  if (!first) return;
+  const key = routeKey(first.code, first.direction);
+  if (selectedRouteKey !== key) setSelectedRoute(key);
 }
 
 // Routes drawn by the nearest-stops toggle, so turning it off removes exactly
