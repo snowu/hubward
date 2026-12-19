@@ -1,0 +1,1 @@
+{"https://emt-arrivals.zancato-t.workers.dev/boards*": {"boards": {"1547": {"arrivals": [{"line": "27", "destination": "PLAZA CASTILLA", "seconds": 240, "metres": 610}, {"line": "150", "destination": "MONCLOA", "seconds": 780, "metres": 3120}, {"line": "27", "destination": "PLAZA CASTILLA", "seconds": 1500, "metres": 6400}], "fetchedAt": 1797705600000}}}}

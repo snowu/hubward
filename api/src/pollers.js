@@ -3,6 +3,7 @@ import { emtClient, getArrivals } from "./emt.js";
 import { getBikeStationStatus } from "./bikes.js";
 import { openAccount, accountRequired } from "./emt-account.js";
 import { EmtError } from "./errors.js";
+import { latestBoards } from "./latest-boards.js";
 import { BIKE_INTERVAL, BUS_INTERVAL } from "./tracking-rules.js";
 
 /* Shared pollers: fetch once, notify every user who tracks it.
@@ -175,6 +176,10 @@ export class StopPoller extends Poller {
       ? { error: String(lastError?.message ?? lastError), fetchedAt: now }
       // Nobody here may spend any quota: tell the runners why.
       : { error: new EmtError("emt_account", "Connect your EMT account to keep bus alerts").message, connect: true, fetchedAt: now };
+    // A copy for GET /boards (home-screen widgets). Never at the alerts' cost.
+    if (!payload.error) {
+      try { await latestBoards(this.env)?.put(stopId, payload); } catch { /* the widget waits a poll */ }
+    }
     const outcome = await this.fanOut((stub) => stub.onBoard(stopId, payload));
     this.log({ stop: stopId, ...(payload.error ? { error: payload.error.slice(0, 200) } : { buses: payload.arrivals.length }), ...outcome });
   }

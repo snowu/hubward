@@ -16,6 +16,7 @@ const STATUS_BY_KIND = {
   auth: 502,      // our credentials are wrong; not the caller's fault
   quota: 503,     // resolves at the daily reset
   not_found: 404,
+  rate_limited: 429, // too many reads from one address
   upstream: 502,
 };
 

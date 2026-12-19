@@ -4,6 +4,10 @@ What it would take to ship Hubward as a store app, written 2026-10-24.
 Nothing here is planned; it complements `docs/scaling.md`, and several items
 depend on the custom domain proposed there.
 
+**Update 2026-12-17:** Android is now planned as a sideloaded Capacitor app,
+which needs no custom domain: see
+`docs/superpowers/specs/2026-12-17-android-app-design.md`.
+
 Short answer: for a single-purpose transit page the installed PWA already
 gets most of the way, especially on Android. Native is only worth it for the
 few things the web cannot do (widgets, lock-screen countdowns, background

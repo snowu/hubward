@@ -3,6 +3,8 @@ import { validateSubscription } from "./push.js";
 export { TrackingRunner } from "./tracking.js";
 export { BikeFeed, StopPoller } from "./pollers.js";
 export { LiveStop } from "./live.js";
+export { LatestBoards } from "./latest-boards.js";
+import { latestBoards, boardStops } from "./latest-boards.js";
 import { openLiveSocket } from "./live.js";
 import {
   getArrivals,
@@ -79,6 +81,8 @@ const WALKING_CACHE_TTL = 7 * 24 * 3600;
 const BIKES_CACHE_TTL = 45;
 // Names and positions only change when a station is built or moved.
 const BIKE_INFO_CACHE_TTL = 24 * 3600;
+// A poll lands every two minutes; 20 s keeps repeat reads off the boards object.
+const BOARDS_CACHE_TTL = 20;
 const plannerTier = (env) => (env.PLANNER_TIER === "paid" ? "paid" : "free");
 // How many map-grid cells one planner nearby read may take before a single
 // direct query is cheaper (see plannerNearby). The rest of each tier's
@@ -619,6 +623,21 @@ export default {
 
       if (pathname === "/live" && method === "GET" && request.headers.get("Upgrade") === "websocket") {
         return await openLiveSocket(request, env);
+      }
+
+      // The last board the alert pollers fetched, for home-screen widgets,
+      // which cannot sign in. Public, and never calls EMT (latest-boards.js).
+      if (pathname === "/boards" && method === "GET") {
+        const stops = boardStops(url.searchParams.get("stops"));
+        const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+        if (env.BOARDS_LIMIT && !(await env.BOARDS_LIMIT.limit({ key: ip })).success) {
+          throw new EmtError("rate_limited", "Too many requests; try again in a minute");
+        }
+        const board = latestBoards(env);
+        if (!board) throw new EmtError("upstream", "Boards are not configured");
+        const boards = await edgeCachedJson(request.url, `boards/${stops.join(",")}`, BOARDS_CACHE_TTL,
+          () => board.read(stops), ctx, emt, "boards");
+        return json({ boards }, env, 200, { "cache-control": "no-store" });
       }
 
       if (pathname === "/arrivals" && method === "GET") {
