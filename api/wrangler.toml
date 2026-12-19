@@ -46,6 +46,17 @@ class_name = "StopPoller"
 name = "LIVE_STOP"
 class_name = "LiveStop"
 
+[[durable_objects.bindings]]
+name = "BOARDS"
+class_name = "LatestBoards"
+
+# GET /boards is public (home-screen widgets cannot sign in): 30 reads a
+# minute per address. It never calls EMT; this only caps Worker requests.
+[[ratelimits]]
+name = "BOARDS_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
 [[migrations]]
 tag = "tracking-v1"
 new_sqlite_classes = ["TrackingRunner"]
@@ -57,6 +68,10 @@ new_sqlite_classes = ["BikeFeed", "StopPoller"]
 [[migrations]]
 tag = "live-v1"
 new_sqlite_classes = ["LiveStop"]
+
+[[migrations]]
+tag = "boards-v1"
+new_sqlite_classes = ["LatestBoards"]
 
 # Keep console logs (Workers Logs) instead of only streaming them to a live
 # `wrangler tail`: a missed alert is noticed hours later, and the poll, alert

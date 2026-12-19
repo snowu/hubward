@@ -73,6 +73,7 @@ api/                 Cloudflare Worker. Holds EMT and optional owner MPass crede
   src/emt-account.js per-user EMT connections; requestEmt() is each request's client
   src/bikes.js       BiciMAD stations + local distance filtering
   src/trip-monitor.js bounded 30-minute owner trip reconciliation monitor
+  src/latest-boards.js last board per tracked stop, for GET /boards (widgets)
   src/stops.js       Supabase REST for saved bus stops and saved bike stations
   src/errors.js      EmtError kinds → HTTP status
   test/              vitest under workerd, recorded fixtures in test/fixtures/
@@ -100,6 +101,7 @@ that authenticated user.
 GET    /auth/config                public Supabase URL + publishable/anon key
 GET    /auth/me                    current user summary + owner flag
 GET    /arrivals?stop=&limit=      limit 1–20, default 2
+GET    /boards?stops=a,b           1–4 stops: the alert pollers' last board, public, never calls EMT
 GET    /live?stop=                 WebSocket (subprotocol "hubwise"): live map boards
 GET    /stops                      saved stops (Supabase rows)
 POST   /stops                      {stopId, label?}          → 201
@@ -153,7 +155,7 @@ changes so old Cache API objects cannot serve an incompatible response.
 ```bash
 cd api
 npm install
-npm test          # web smoke check, then vitest under workerd; 251 tests, no network
+npm test          # web smoke check, then vitest under workerd; 256 tests, no network
 npm run check:web # just the browser-load check, on its own
 npm run dev       # wrangler dev, needs .dev.vars
 npm run deploy    # wrangler deploy
@@ -257,6 +259,17 @@ one request and widens the search — see `PLANNER_BUDGETS` in
 `src/journey-planner.js`.
 The page learns the batch size from each response's `maxDestinations`, so
 flipping the var and redeploying the worker is the whole switch.
+
+**Home-screen widgets read `GET /boards`** (`src/latest-boards.js`). A
+widget cannot hold a sign-in, so it cannot get fresh arrivals. Instead each
+`StopPoller` copies every good board into one `LatestBoards` object (no
+vehicle ids or positions), and `/boards` serves copies under 10 minutes old.
+It only covers stops some watch is polling right now, so a paused watch's
+stop reads `null`. Reading never calls EMT and never touches a poller, so
+spamming it spends no one's quota; the `BOARDS_LIMIT` rate limit (30/min per
+address) and a 20 s edge cache cap the Worker requests. It does reveal which
+stops someone tracks, not who. The test runtime predates `[[ratelimits]]`
+and warns about it; the tests pass a fake limiter instead.
 
 **The live map is pushed** (`src/live.js`, `web/live.js`). While the map
 shows a route, the page opens one WebSocket per probed stop to that stop's
