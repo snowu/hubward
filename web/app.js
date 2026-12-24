@@ -122,7 +122,7 @@ function domMarker(html, className, lngLat, options = {}) {
   return new maplibregl.Marker({ element, ...options }).setLngLat(lngLat);
 }
 
-const API = "https://emt-arrivals.zancato-t.workers.dev";
+const API = "https://emt-arrivals.snowu.workers.dev";
 const THEME_KEY = "emt:theme";
 const HUB_CARD_LIMIT = 3;
 const NEAREST_BIKE_STATION_LIMIT = 2;
