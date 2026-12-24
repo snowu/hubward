@@ -49,7 +49,7 @@ Against the **currently deployed** worker (baseline, should reproduce
 "No route"):
 
 ```bash
-W=https://emt-arrivals.zancato-t.workers.dev
+W=https://emt-arrivals.snowu.workers.dev
 curl -s "$W/journeys" -H "authorization: Bearer $TOKEN" \
   -H "content-type: application/json" -H "origin: https://snowu.github.io" \
   --data @body.json > before.json

@@ -87,7 +87,7 @@ Page → worker → (EMT | Supabase). The page never calls EMT or Supabase direc
 browser JS keeps no secrets, and EMT sends no CORS headers.
 
 Deployed: page at `https://snowu.github.io` (the worker's `ALLOWED_ORIGIN`),
-worker at `https://emt-arrivals.zancato-t.workers.dev` (the page's `API`).
+worker at `https://emt-arrivals.snowu.workers.dev` (the page's `API`).
 Both are hardcoded; changing one means changing the other.
 
 ## Worker API
