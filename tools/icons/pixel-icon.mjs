@@ -16,15 +16,16 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// "Mint": a cream star with a pink north, a gold hub, on fresh green.
+// The app's default (Hex) colours, from --hx-* in web/style.css: a violet star
+// with an amber north and a green hub, on its near-black.
 const palette = {
-  k: "#5fd0b0", // background
-  h: "#7de0c0", // lighter disc behind the star
-  i: "#173348", // ink: every outline
-  t: "#2b8a80", T: "#1b5a62", // small points: lit, shade
-  n: "#ff7f8f", N: "#d93f6e", o: "#ffd0d0", // north point: lit, shade, edge light
-  c: "#fff6df", C: "#e0c3a0", l: "#ffffff", // other points: lit, shade, edge light
-  g: "#ffd766", G: "#ee9a35", W: "#ffffff", // hub: gold, shade, glint
+  k: "#0e0918", // background
+  h: "#1e1335", // lighter disc behind the star
+  i: "#07040d", // ink: every outline
+  t: "#5f429c", T: "#40296f", // small points: lit, shade
+  n: "#ffc84a", N: "#f08a00", o: "#fff0b8", // north point: lit, shade, edge light
+  c: "#c9a6ff", C: "#8450dc", l: "#ffffff", // other points: lit, shade, edge light
+  g: "#7dffb2", G: "#25b877", W: "#ffffff", // hub: green, shade, glint
 };
 
 const SIZE = 32;
@@ -88,7 +89,7 @@ const roundCorners = (grid) => grid.map((row, y) => {
   return row.map((c, x) => (x < cut || x >= row.length - cut ? "." : c));
 });
 
-// Launcher icon: the star on a rounded mint square.
+// Launcher icon: the star on a rounded square.
 const icon = roundCorners(compass());
 // Maskable: full bleed, the star inside the central 80% circle launchers keep.
 const maskable = pad(compass(), 40, 4, 4, "k");

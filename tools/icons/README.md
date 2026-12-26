@@ -6,7 +6,7 @@ node tools/icons/pixel-icon.mjs
 ```
 
 - `web/icon.svg`, `web/icon-192.png`, `web/icon-512.png`: the launcher icon on
-  a rounded mint square.
+  a rounded near-black square.
 - `tools/icons/maskable.svg`, `web/icon-maskable-512.png`: full bleed, art
   inside the 80% safe zone.
 - `web/apple-touch-icon.png`: full bleed, art a little larger, since iOS only
