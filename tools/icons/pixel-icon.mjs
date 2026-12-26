@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-/** Hubward's pixel-art icon, a compass whose points all lead to the hub: one
+/** Hubward's pixel-art icon, a compass star with the hub at its heart: one
  *  drawing, every file Android and iOS need.
  *
  * The art is drawn on a small grid below, one cell per pixel. This writes the
  * SVGs (crisp-edged rects, so they scale like pixels) and the PNGs, which are
- * rasterised here with nearest-neighbour sampling: no rsvg or ImageMagick
+ * rasterised here at whole-number scales: no rsvg or ImageMagick
  * needed, and no blurry pixel edges. Run from the repo root:
  *
  *   node tools/icons/pixel-icon.mjs
@@ -16,57 +16,62 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// "Octarine night": gold north, blue points, and a hub glinting octarine.
+// The app's default (Hex) colours, from --hx-* in web/style.css: a violet star
+// with an amber north and a green hub, on its near-black.
 const palette = {
-  k: "#141430", // night sky
-  h: "#231d4d", // glow behind the hub
-  r: "#6a5acd", // ring, lit side
-  R: "#3b3380", // ring, shaded side
-  n: "#ffe27a", N: "#e0a82e", o: "#fff4c2", // north point: lit, shade, hub-lit
-  b: "#8ec5ff", d: "#4a7fd6", l: "#d6ecff", // other points: lit, shade, hub-lit
-  x: "#9d8cff", // diagonal points
-  P: "#8a4dff", E: "#c79bff", W: "#b8ff6a", // hub: gem, core, octarine glint
-  s: "#b8ff6a", // sparkle
-  w: "#e8e4ff", // stars
+  k: "#0e0918", // background
+  h: "#1e1335", // lighter disc behind the star
+  i: "#07040d", // ink: every outline
+  t: "#5f429c", T: "#40296f", // small points: lit, shade
+  n: "#ffc84a", N: "#f08a00", o: "#fff0b8", // north point: lit, shade, edge light
+  c: "#c9a6ff", C: "#8450dc", l: "#ffffff", // other points: lit, shade, edge light
+  g: "#7dffb2", G: "#25b877", W: "#ffffff", // hub: green, shade, glint
 };
 
-const SIZE = 24;
-const set = (grid, x, y, c) => {
-  x = Math.round(x); y = Math.round(y);
-  if (y >= 0 && y < grid.length && x >= 0 && x < grid.length) grid[y][x] = c;
-};
-const shape = (grid, test, c) => grid.forEach((row, y) => row.forEach((_, x) => { if (test(x, y)) row[x] = c; }));
+const SIZE = 32;
+/** Paint each cell with what `at` returns for its offset from the centre
+ *  (always a half: the centre is a corner between four cells). */
+const paint = (grid, at) => grid.forEach((row, y) => row.forEach((_, x) => {
+  const c = at(x - 15.5, y - 15.5);
+  if (c) row[x] = c;
+}));
+/** Paint a shape, with a one-cell ink outline around it. */
+function outlined(grid, at) {
+  const on = (x, y) => at(x, y) != null;
+  paint(grid, (x, y) => at(x, y) ?? (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) ? "i" : null));
+}
 
-/** The Hubward compass on a SIZE-cell grid: every point leads to the hub.
- *  `mode` "badge" keeps only a silhouette for the status bar. */
+// Half-width of a main point, from its tip (13.5 cells out) inwards.
+const POINT = [1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 4];
+
+/** The Hubward compass star on a SIZE-cell grid, lit from the upper left. */
 function compass() {
   const g = Array.from({ length: SIZE }, () => Array(SIZE).fill("k"));
-  const c = 11.5;
-  const dist = (x, y) => Math.hypot(x - c, y - c);
-  // A soft halo behind the hub: solid, then dithered.
-  shape(g, (x, y) => dist(x, y) < 4.5 || (dist(x, y) < 6 && (x + y) % 2 === 0), "h");
-  // The ring, lit on the upper left.
-  shape(g, (x, y) => dist(x, y) >= 10 && dist(x, y) < 10.9, "r");
-  shape(g, (x, y) => dist(x, y) >= 10 && dist(x, y) < 10.9 && x + y > 25, "R");
-  // One point, up from the centre, as [half-width, row]; the rows nearest
-  // the hub take its light. The other three are the same point turned.
-  const rows = [[1, 1], [1, 2], [1, 3], [2, 4], [2, 5], [2, 6], [3, 7], [3, 8]];
-  const turn = { n: (x, y) => [x, y], s: (x, y) => [x, 23 - y], w: (x, y) => [y, x], e: (x, y) => [23 - y, x] };
-  for (const [dir, map] of Object.entries(turn)) {
-    const [lit, shade, hubLit] = dir === "n" ? ["n", "N", "o"] : ["b", "d", "l"];
-    for (const [half, y] of rows) {
-      for (let x = 12 - half; x < 12 + half; x++) set(g, ...map(x, y), x < 12 ? (y >= 7 ? hubLit : lit) : shade);
-    }
-  }
-  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    for (let i = 3; i <= 6; i++) set(g, c + dx * (i + 0.5), c + dy * (i + 0.5), "x");
-  }
-  // The hub: a gem, a bright core and an octarine glint.
-  shape(g, (x, y) => dist(x, y) < 2.6, "P");
-  shape(g, (x, y) => dist(x, y) < 1.5, "E");
-  set(g, 11, 11, "W");
-  for (const [x, y] of [[20, 3], [19, 3], [21, 3], [20, 2], [20, 4]]) set(g, x, y, "s");
-  for (const [x, y] of [[3, 20], [21, 20], [3, 4]]) set(g, x, y, "w");
+  paint(g, (x, y) => (Math.hypot(x, y) < 13.4 ? "h" : null));
+  // The small points: spikes that taper to a single cell. No outline, which
+  // at this size would be most of the shape and blunt the tip.
+  paint(g, (x, y) => {
+    const i = Math.abs(x) - 0.5, j = Math.abs(y) - 0.5;
+    const fromTip = 20 - (i + j);
+    if (fromTip < 0 || Math.abs(i - j) > Math.floor(fromTip / 3)) return null;
+    const lit = (x > 0) === (y > 0) ? (x < 0 ? j >= i : i >= j) : (x > 0 ? j >= i : i >= j);
+    return lit ? "t" : "T";
+  });
+  outlined(g, (x, y) => {
+    const vertical = Math.abs(y) >= Math.abs(x);
+    const along = vertical ? Math.abs(y) : Math.abs(x);
+    const across = vertical ? x : y;
+    const half = POINT[Math.round(13.5 - along)];
+    if (half === undefined || Math.abs(across) > half) return null;
+    const [lit, shade, edge] = vertical && y < 0 ? ["n", "N", "o"] : ["c", "C", "l"];
+    if (across > 0) return shade;
+    return -across > half - 1 && along < 12 ? edge : lit;
+  });
+  outlined(g, (x, y) => {
+    const d = Math.hypot(x, y);
+    if (d >= 3.3) return null;
+    return d < 1.8 && x + y < 1 ? "W" : x + y > 1.5 ? "G" : "g";
+  });
   return g;
 }
 
@@ -77,23 +82,22 @@ function pad(grid, size, x, y, fill) {
   return out;
 }
 
-function roundCorners(grid, radius) {
-  const n = grid.length;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const cx = x < radius ? radius - 0.5 : x >= n - radius ? n - radius - 0.5 : x;
-    const cy = y < radius ? radius - 0.5 : y >= n - radius ? n - radius - 0.5 : y;
-    if (Math.hypot(x - cx, y - cy) > radius) grid[y][x] = ".";
-  }
-  return grid;
-}
+// Cells cut from each end of the outermost rows.
+const CORNER = [5, 3, 2, 1, 1];
+const roundCorners = (grid) => grid.map((row, y) => {
+  const cut = CORNER[Math.min(y, grid.length - 1 - y)] ?? 0;
+  return row.map((c, x) => (x < cut || x >= row.length - cut ? "." : c));
+});
 
-// Launcher icon: the compass on a rounded night square.
-const icon = roundCorners(compass(), 4);
-// Maskable: full bleed, the ring inside the central 80% circle launchers keep.
-const maskable = pad(compass(), 30, 3, 3, "k");
-// Status-bar badge: Android keeps only the alpha. The points and the ring,
-// solid; the halo and sky dropped; the hub cut out so it still reads as one.
-const badge = compass().map((row) => row.map((c) => (c === "k" || c === "h" || c === "w" || c === "s" ? "." : c === "E" || c === "W" ? "." : "f")));
+// Launcher icon: the star on a rounded square.
+const icon = roundCorners(compass());
+// Maskable: full bleed, the star inside the central 80% circle launchers keep.
+const maskable = pad(compass(), 40, 4, 4, "k");
+// iOS only rounds the corners, so its star can be larger.
+const apple = pad(compass(), 36, 2, 2, "k");
+// Status-bar badge: Android keeps only the alpha. Star and hub solid; the
+// background and the ink dropped, so the outlines separate the parts.
+const badge = compass().map((row) => row.map((c) => ("khi".includes(c) ? "." : "f")));
 const badgePalette = { f: "#ffffff" };
 
 function svg(grid, colours, comment) {
@@ -128,15 +132,19 @@ function chunk(type, data) {
   return out;
 }
 
-/** Nearest-neighbour: every output pixel takes the colour of its cell. */
+/** Every cell becomes the same whole number of pixels, so none comes out wider
+ *  than its neighbours. Pixels left over at the edges repeat the outer cells. */
 function png(grid, colours, size) {
   const n = grid.length;
+  const scale = Math.floor(size / n);
+  const margin = Math.floor((size - n * scale) / 2);
+  const cellAt = (px) => Math.min(n - 1, Math.max(0, Math.floor((px - margin) / scale)));
   const raw = Buffer.alloc(size * (size * 4 + 1));
   for (let y = 0; y < size; y++) {
-    const row = grid[Math.floor(y * n / size)];
+    const row = grid[cellAt(y)];
     raw[y * (size * 4 + 1)] = 0; // filter: none
     for (let x = 0; x < size; x++) {
-      const cell = row[Math.floor(x * n / size)];
+      const cell = row[cellAt(x)];
       const hex = cell === "." ? null : colours[cell];
       const at = y * (size * 4 + 1) + 1 + x * 4;
       if (!hex) continue; // transparent
@@ -159,11 +167,11 @@ function png(grid, colours, size) {
 
 const out = (path, data) => writeFileSync(join(root, path), data);
 out("web/icon.svg", svg(icon, palette, "Hubward launcher icon."));
-out("tools/icons/maskable.svg", svg(maskable, palette, "Full bleed; the compass sits inside the 80% safe zone launchers crop to."));
+out("tools/icons/maskable.svg", svg(maskable, palette, "Full bleed; the star sits inside the 80% safe zone launchers crop to."));
 out("tools/icons/badge.svg", svg(badge, badgePalette, "Android status-bar badge: only the alpha channel is used."));
 out("web/icon-192.png", png(icon, palette, 192));
 out("web/icon-512.png", png(icon, palette, 512));
 out("web/icon-maskable-512.png", png(maskable, palette, 512));
-out("web/apple-touch-icon.png", png(maskable, palette, 180));
+out("web/apple-touch-icon.png", png(apple, palette, 180));
 out("web/badge-96.png", png(badge, badgePalette, 96));
 console.log("icons written");
