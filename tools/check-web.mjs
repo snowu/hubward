@@ -10,6 +10,7 @@
  * that jsdom does not (Leaflet, the Supabase SDK, geolocation), and import
  * app.js. Anything that throws while it evaluates is a broken deploy.
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
@@ -85,6 +86,14 @@ const source = readFileSync(join(web, "app.js"), "utf8");
 const ids = [...source.matchAll(/getElementById\(\s*["'`]([^"'`]+)["'`]\s*\)/g)].map((m) => m[1]);
 const missing = [...new Set(ids)].filter((id) => !window.document.getElementById(id));
 if (missing.length) failures.push(`getElementById found nothing for: ${missing.join(", ")}`);
+
+// Installed apps only pick up a new icon when its URL in the manifest changes,
+// so each one carries its file's hash. A stale stamp ships an unseen icon.
+for (const { src } of JSON.parse(readFileSync(join(web, "manifest.webmanifest"), "utf8")).icons) {
+  const [file, stamp] = src.split("?v=");
+  const hash = createHash("sha256").update(readFileSync(join(web, file))).digest("hex").slice(0, 8);
+  if (stamp !== hash) failures.push(`manifest icon ${src} should be ?v=${hash}: run node tools/icons/pixel-icon.mjs`);
+}
 
 // app.js starts its 1s countdown interval on load, which would hold the event
 // loop open forever. Tear the window down and exit deliberately.

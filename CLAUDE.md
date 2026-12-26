@@ -28,6 +28,12 @@ Chrome matched the dead install and refused with "already installed". A
 path-scoped id is unique per app (Spritewright uses `/spritewright/` for the
 same reason). Changing it makes every installed copy a different app.
 
+**Installed icons update by URL.** Chrome ignores new bytes behind an icon URL
+it already knows, so `pixel-icon.mjs` stamps each icon's content hash onto its
+`src` in the manifest and `check-web.mjs` fails on a stale one. It is the
+file's hash, not the commit, so ordinary deploys do not look like a new icon.
+The manifest's own URL is never stamped: it has to stay put for updates.
+
 **Installing works like Spritewright and Hex Lab** (`web/install.js`, ported
 from Spritewright's `pages/install.js`). It alone owns Chromium's one-shot
 `beforeinstallprompt` event: a banner (`#install-banner`, in `index.html`)

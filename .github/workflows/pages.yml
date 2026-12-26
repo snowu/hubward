@@ -27,10 +27,13 @@ jobs:
       # phone — a home-screen one especially — keeps running yesterday's
       # script. Stamping the commit onto every local asset URL makes each
       # deploy a new URL, which no cache can hold on to.
+      # Not the manifest: browsers find an installed app's updates through its
+      # URL, so that stays put. The icons inside it carry their own content
+      # hash, written by tools/icons/pixel-icon.mjs.
       - name: Cache-bust local assets
         run: |
           v="${GITHUB_SHA::8}"
-          sed -i "s#\(href\|src\)=\"\(style.css\|app.js\|appearance.js\|install.js\|icon.svg\|apple-touch-icon.png\|icon-192.png\|manifest.webmanifest\)\"#\1=\"\2?v=$v\"#g" web/index.html
+          sed -i "s#\(href\|src\)=\"\(style.css\|app.js\|appearance.js\|install.js\|icon.svg\|apple-touch-icon.png\|icon-192.png\)\"#\1=\"\2?v=$v\"#g" web/index.html
           sed -i "s#from \"./cache.js\"#from \"./cache.js?v=$v\"#" web/app.js
           sed -i "s#from \"./trips.js\"#from \"./trips.js?v=$v\"#" web/app.js
           sed -i "s#from \"./tracking.js\"#from \"./tracking.js?v=$v\"#" web/app.js
