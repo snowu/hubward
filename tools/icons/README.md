@@ -14,6 +14,11 @@ node tools/icons/pixel-icon.mjs
 - `tools/icons/badge.svg`, `web/badge-96.png`: the notification badge, alpha
   only.
 
+The script also stamps each icon's content hash onto its URL in
+`web/manifest.webmanifest` (`icon-512.png?v=…`). Chrome only offers installed
+apps a new icon when that URL changes; `npm run check:web` fails if a stamp is
+stale.
+
 Android needs PNGs: SVG is ignored for notification icons/badges, and a
 manifest without a >=144px raster icon installs as a plain Chrome shortcut
 instead of a WebAPK. The PNGs are rasterised by the script itself at

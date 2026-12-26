@@ -9,7 +9,8 @@
  *
  *   node tools/icons/pixel-icon.mjs
  */
-import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,4 +175,14 @@ out("web/icon-512.png", png(icon, palette, 512));
 out("web/icon-maskable-512.png", png(maskable, palette, 512));
 out("web/apple-touch-icon.png", png(apple, palette, 180));
 out("web/badge-96.png", png(badge, badgePalette, 96));
+
+// Chrome treats an icon URL as immutable: an installed app only picks up a new
+// icon when its URL in the manifest changes. The stamp is the file's own hash,
+// not the commit, so a deploy that leaves the art alone changes nothing.
+// tools/check-web.mjs fails if a stamp and its file disagree.
+const manifestPath = join(root, "web/manifest.webmanifest");
+writeFileSync(manifestPath, readFileSync(manifestPath, "utf8").replace(/"src": "([^"?]+)[^"]*"/g, (_, file) => {
+  const hash = createHash("sha256").update(readFileSync(join(root, "web", file))).digest("hex").slice(0, 8);
+  return `"src": "${file}?v=${hash}"`;
+}));
 console.log("icons written");
